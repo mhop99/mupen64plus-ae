@@ -9,9 +9,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: android-actions/setup-android@v3
+      - name: Set up Android
+        uses: android-actions/setup-android@v4
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           java-version: 21
           distribution: 'adopt'
@@ -21,7 +23,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
 
-      - name: Checkout mupen64plus-ae repo
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -35,7 +37,8 @@ jobs:
           else
             echo "$DEBUG_KEYSTORE" > debug.keystore.base64
             base64 --decode debug.keystore.base64 > debug.keystore
-            sudo cp -f debug.keystore $HOME/.android/.
+            mkdir -p "$HOME/.android"
+            cp -f debug.keystore "$HOME/.android/debug.keystore"
           fi
 
       - name: Install build dependencies
@@ -43,29 +46,25 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends file gawk
 
-      - name: Build artifact
+      - name: Build Release APK
         run: ./gradlew assembleRelease
 
-      - name: Declare branch name
+      - name: Get branch name
         id: branch-name
         uses: tj-actions/branch-names@v8
 
-      - name: Get branch name
-        id: var
-        run: |
-          echo "branch=${{ steps.branch-name.outputs.current_branch }}" >> $GITHUB_OUTPUT
-
-      - name: Declare sha name
+      - name: Get short SHA
         id: short-sha
         uses: benjlevesque/short-sha@v3.0
         with:
           length: 7
 
-      - name: Upload artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mupen64plus-ae-${{ steps.var.outputs.branch }}-${{ steps.short-sha.outputs.sha }}
+          name: mupen64plus-ae-${{ steps.branch-name.outputs.current_branch }}-${{ steps.short-sha.outputs.sha }}
           path: app/build/outputs/apk/release/Mupen64PlusAE-release.apk
+          if-no-files-found: error
 
   release:
     name: Release
@@ -74,7 +73,7 @@ jobs:
     if: github.ref == 'refs/heads/master'
 
     steps:
-      - name: Checkout mupen64plus-ae repo
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -84,7 +83,7 @@ jobs:
         with:
           path: dist
 
-      - name: Declare branch name
+      - name: Get branch name
         id: branch-name
         uses: tj-actions/branch-names@v8
 
