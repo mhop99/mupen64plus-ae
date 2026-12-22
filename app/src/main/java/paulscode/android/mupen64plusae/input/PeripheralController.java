@@ -152,6 +152,9 @@ public class PeripheralController extends AbstractController implements
         mGameSurface = gameSurface;
         mGlobalPrefs = globalPrefs;
         mRomGoodName = romGoodName;
+
+        // Start reading USB joysticks that Android does not register as input devices
+        UsbJoystickController.start( coreFragment, gameSurface );
         
         // Populate the entry map
         mStrengthCalculator = new InputStrengthCalculator( inputMap, mEntryMap );
