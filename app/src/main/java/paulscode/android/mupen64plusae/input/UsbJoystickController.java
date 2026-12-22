@@ -1,3 +1,4 @@
+
 package paulscode.android.mupen64plusae.input;
 
 import android.app.PendingIntent;
@@ -28,17 +29,11 @@ import java.util.Set;
 
 import paulscode.android.mupen64plusae.jni.CoreFragment;
 
-/**
- * Reads USB HID joysticks directly with the Android USB Host API.
- * This is for pads that the system does not register as input devices.
- * The first pad found is player 1, the second is player 2, and so on.
- */
 public class UsbJoystickController extends AbstractController
 {
     private static final String TAG = "UsbJoystick";
     private static final String ACTION_USB_PERMISSION = "paulscode.android.mupen64plusae.USB_JOYSTICK_PERMISSION";
 
-    // DragonRise "Generic USB Joystick"
     private static final int VENDOR_ID = 0x0079;
     private static final int PRODUCT_ID = 0x0006;
 
@@ -73,10 +68,6 @@ public class UsbJoystickController extends AbstractController
         }
     };
 
-    /**
-     * Starts reading the USB joysticks for the current game.
-     * It is safe to call this many times for the same game.
-     */
     public static void start( CoreFragment coreFragment, View view )
     {
         if( coreFragment == null || view == null )
@@ -126,7 +117,6 @@ public class UsbJoystickController extends AbstractController
             else
                 sContext.registerReceiver( sReceiver, filter );
 
-            // Stop when the game screen is really gone
             sView = view;
             sViewListener = new View.OnAttachStateChangeListener()
             {
@@ -155,7 +145,6 @@ public class UsbJoystickController extends AbstractController
         }
     }
 
-    /** Stops all USB joystick readers. */
     public static void stop()
     {
         synchronized( sLock )
@@ -243,7 +232,6 @@ public class UsbJoystickController extends AbstractController
 
         Collections.sort( found, ( a, b ) -> a.getDeviceName().compareTo( b.getDeviceName() ) );
 
-        // Remove readers whose device is gone or stopped
         List<String> toRemove = new ArrayList<>();
         for( Map.Entry<String, UsbJoystickController> entry : sReaders.entrySet() )
         {
@@ -288,15 +276,12 @@ public class UsbJoystickController extends AbstractController
         }
     }
 
-    // ------------------------------------------------------------------------------------------
-
     private final UsbManager mManager;
     private final UsbDevice mDevice;
     private final String mDeviceName;
     private final int mPlayer;
     private volatile boolean mRunning = true;
 
-    /** The buttons this pad has pressed, so we never touch buttons from other sources */
     private final boolean[] mOwned = new boolean[NUM_N64_BUTTONS];
     private float mLastX = 0;
     private float mLastY = 0;
@@ -379,7 +364,6 @@ public class UsbJoystickController extends AbstractController
                 return;
             }
 
-            // Ask the pad to describe its own report layout (HID report descriptor)
             byte[] descriptor = new byte[1024];
             int length = connection.controlTransfer( 0x81, 0x06, 0x2200, hid.getId(), descriptor, descriptor.length, 1000 );
             if( length <= 0 )
@@ -478,29 +462,26 @@ public class UsbJoystickController extends AbstractController
         return Math.signum( v ) * ( Math.abs( v ) - DEADZONE ) / ( 1f - DEADZONE );
     }
 
-    /** Default button layout. Button numbers are the order shown by the pad (1 is the first button). */
+    /** Maps the DragonRise face and shoulder buttons to the N64 layout. */
     private static int mapButton( int usage )
     {
         switch( usage )
         {
             case 1: return BTN_A;
             case 2: return BTN_B;
-            case 3: return CPD_D;
-            case 4: return CPD_L;
+            case 3: return CPD_L;
+            case 4: return CPD_R;
             case 5: return BTN_L;
             case 6: return BTN_R;
             case 7: return BTN_Z;
             case 8: return BTN_Z;
-            case 9: return CPD_U;
             case 10: return START;
-            case 11: return CPD_R;
             default: return -1;
         }
     }
 
     private void handleReport( HidReportParser parser, byte[] data, int length )
     {
-        // Keep a short log of the raw reports to help with debugging
         if( mLogCount < 100 )
         {
             boolean same = mLastRaw.length == length;
@@ -569,7 +550,7 @@ public class UsbJoystickController extends AbstractController
                         hasStick = true;
                         break;
                     case 0x31:
-                        stickY = -n; // up is positive for the N64 stick
+                        stickY = -n;
                         hasStick = true;
                         break;
                     case 0x32:
@@ -594,7 +575,6 @@ public class UsbJoystickController extends AbstractController
             }
         }
 
-        // D-pad: from the hat switch, or from the main stick if the pad has no hat
         boolean up = false;
         boolean right = false;
         boolean down = false;
@@ -618,7 +598,6 @@ public class UsbJoystickController extends AbstractController
         now[DPD_D] |= down;
         now[DPD_L] |= left;
 
-        // Second stick: C buttons
         if( hasRightX )
         {
             now[CPD_R] |= rightX > THRESHOLD;
@@ -660,7 +639,6 @@ public class UsbJoystickController extends AbstractController
             notifyChanged( false );
     }
 
-    /** Releases everything this pad was holding down. */
     private void releaseAll()
     {
         try
