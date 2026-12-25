@@ -82,4 +82,26 @@ jobs:
         with:
           path: dist
 
-      - nam
+      - name: Get branch name
+        id: branch-name
+        uses: tj-actions/branch-names@v8
+
+      - name: Re-zip artifacts
+        run: |
+          cd dist
+          zip -r mupen64plus-ae-${{ steps.branch-name.outputs.current_branch }}.zip mupen64plus-ae*
+
+      - name: Update Git Tag
+        run: |
+          git tag -f Pre-release
+          git push -f origin Pre-release
+
+      - name: Create Release
+        uses: ncipollo/release-action@v1
+        with:
+          prerelease: true
+          allowUpdates: true
+          removeArtifacts: true
+          replacesArtifacts: false
+          tag: Pre-release
+          artifacts: "dist/*.zip"
